@@ -1,10 +1,12 @@
 # cybersecurity-python-labs
 
-Лабораторні роботи з Python у контексті задач кібербезпеки.
+Лабораторні роботи з Python у задачах кібербезпеки.
 
 Студент: Клепар Данило Богданович, група КБ-203, варіант 9.
 
-## Підготовка середовища
+## Середовище
+
+Python 3.10 або новіший.
 
 ```bash
 python3 -m venv .venv
@@ -12,32 +14,51 @@ source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-## Запуск
+Усі команди виконуються з кореня репозиторію.
 
-Усі команди виконуються з кореня репозиторію:
+## ЛР №1. Основи Python, Git і PEP 8
 
 ```bash
-python -m labs.lab01.main        # усі завдання ЛР1
-python -m labs.lab01.task1       # тільки завдання 1
+python -m labs.lab01.main
+python -m labs.lab01.task1
+python -m labs.lab01.task2
+python -m labs.lab01.task3
 ```
 
-## Перевірка стилю коду
+## ЛР №2. Консольні утиліти
+
+```bash
+python -m labs.lab02.main demo
+python -m labs.lab02.main analyze
+```
+
+Деталі в `labs/lab02/README.md`.
+
+## ЛР №3. FastAPI і SQLite
+
+```bash
+python -m labs.lab03.seed
+uvicorn labs.lab03.main:app --reload --host 127.0.0.1 --port 8000
+python -m labs.lab03.check_api
+```
+
+Деталі в `labs/lab03/README.md`.
+
+## Перевірка стилю
 
 ```bash
 ruff check .
-ruff format .
+ruff format --check .
 ```
-
-Налаштування Ruff лежать у `ruff.toml` (довжина рядка 79 за PEP 8).
 
 ## Структура
 
 ```
-shared/          спільні модулі (дані студента, вивід таблиць)
-labs/lab01/      лабораторна робота №1
-    task1.py     аналізатор надійності паролів
-    task2.py     система контролю доступу
-    task3.py     хешування, CSV-база та JSON-журнал
-    data/        users.csv і log.json (створюються під час запуску,
-                 не потрапляють у Git)
+shared/
+    student.py      ПІБ, група, варіант
+    console.py      вивід таблиць у консоль
+labs/
+    lab01/          паролі, контроль доступу, хешування
+    lab02/          ООП-модель і аудитор HTTP-заголовків
+    lab03/          Web API на FastAPI з базою SQLite
 ```
