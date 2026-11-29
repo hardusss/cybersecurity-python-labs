@@ -1,39 +1,35 @@
-"""Допоміжні функції для охайного виводу в консоль."""
+from collections.abc import Iterable, Sequence
 
-from collections.abc import Sequence
-
-LINE_WIDTH = 79
+from shared.student import GROUP_NAME, STUDENT_NAME, VARIANT_NUMBER
 
 
 def print_section(title: str) -> None:
-    """Друкує заголовок розділу між двома лініями."""
-    print()
-    print("=" * LINE_WIDTH)
-    print(title)
-    print("=" * LINE_WIDTH)
+    print(f"\n=== {title} ===")
+
+
+def print_student() -> None:
+    print(
+        f"Студент: {STUDENT_NAME} | Група: {GROUP_NAME} | "
+        f"Варіант: {VARIANT_NUMBER}"
+    )
 
 
 def print_table(
-    headers: Sequence[str], rows: Sequence[Sequence[object]]
+    headers: Sequence[str], rows: Iterable[Sequence[object]]
 ) -> None:
-    """Друкує дані у вигляді текстової таблиці з рамкою."""
-    cells = [[str(cell) for cell in row] for row in rows]
-    widths = [len(header) for header in headers]
+    cells = [[str(value) for value in row] for row in rows]
+    widths = [
+        max([len(header), *(len(row[index]) for row in cells)])
+        for index, header in enumerate(headers)
+    ]
+
+    def render(values: Sequence[str]) -> str:
+        return " | ".join(
+            value.ljust(width)
+            for value, width in zip(values, widths, strict=True)
+        ).rstrip()
+
+    print(render(headers))
+    print("-+-".join("-" * width for width in widths))
     for row in cells:
-        for index, cell in enumerate(row):
-            widths[index] = max(widths[index], len(cell))
-
-    border = "+" + "+".join("-" * (width + 2) for width in widths) + "+"
-
-    def format_row(row: Sequence[str]) -> str:
-        parts = (
-            cell.ljust(width) for cell, width in zip(row, widths, strict=True)
-        )
-        return "| " + " | ".join(parts) + " |"
-
-    print(border)
-    print(format_row(headers))
-    print(border)
-    for row in cells:
-        print(format_row(row))
-    print(border)
+        print(render(row))
