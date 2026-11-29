@@ -1,289 +1,196 @@
-"""Завдання 3: безпечне хешування, CSV-база та JSON-логування."""
-
 import csv
+import functools
 import hashlib
 import hmac
+import inspect
 import json
+from collections.abc import Callable, Iterable
 from datetime import datetime
-from functools import wraps
 from pathlib import Path
 
-from shared.console import print_section, print_table
+from shared.console import print_section, print_student, print_table
 from shared.student import VARIANT_NUMBER
 
-# Параметри для варіанту 9
 HASH_ALGORITHM = "sha224"
 MIN_PASSWORD_LENGTH = 13
-SALT_LENGTH = 5
-PERSONAL_SALT = str(VARIANT_NUMBER).zfill(SALT_LENGTH)
+SALT = f"{VARIANT_NUMBER:05d}"
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
-USERS_FILE = DATA_DIR / "users.csv"
-LOG_FILE = DATA_DIR / "log.json"
-CSV_FIELDS = ("username", "password_hash")
+USERS_CSV = DATA_DIR / "users.csv"
+LOG_JSON = DATA_DIR / "log.json"
+CSV_FIELDS = ("login", "password_hash")
+SENSITIVE_ARGS = frozenset({"password"})
 MASK = "***"
 
 users_to_register = (
-    ("cloud_architect", "Cl0ud@Architect26"),
-    ("devops_engineer", "D3vOps#Pipeline!"),
-    ("qa_tester", "Qa_T3ster@Staging"),
-    ("partner_access", "Partn3r$Access2026"),
-    ("sec_analyst", "S3c@Analyst_Lviv"),
-    ("sre_oncall", "Sre#OnCall2026!"),
-    ("data_engineer", "D@ta_Engineer99"),
-    ("net_admin", "N3tAdmin@Router7"),
-    ("soc_operator", "S0c!Operator2026"),
-    ("pentester", "P3nT3st@Red_Team"),
+    ("cloud_admin", "Cl0ud#Architect26"),
+    ("devops_iryna", "Pipe1ine$Secure"),
+    ("qa_maksym", "Qual1ty@Tester99"),
+    ("partner_api", "Partn3r!Access24"),
+    ("analyst_oleh", "Siem@Monitor2026"),
+    ("sec_olena", "Vault#Secrets777"),
+    ("dev_taras", "Build@Artifact01"),
+    ("ops_sofiia", "Conta1ner&Reg2026"),
+    ("auditor_ivan", "Audit^Trail2026"),
+    ("intern_marta", "Learn1ng*Cyber26"),
 )
 
-# База користувачів, зчитана з CSV
 users_db: list[dict[str, str]] = []
 
 
 class ValidationError(Exception):
-    """Пароль не відповідає вимогам безпеки."""
+    pass
 
 
 def generate_hash(password: str, salt: str = "00000") -> str:
-    """Повертає hex-хеш від конкатенації пароля та солі."""
     if not password or not salt:
-        raise ValueError("Пароль і сіль не можуть бути порожніми")
+        raise ValueError("пароль і сіль не можуть бути порожніми")
     if len(password) < MIN_PASSWORD_LENGTH:
         raise ValidationError(
-            f"Пароль коротший за {MIN_PASSWORD_LENGTH} символів"
+            f"пароль коротший за {MIN_PASSWORD_LENGTH} символів"
         )
-    hasher = hashlib.new(HASH_ALGORITHM)
-    hasher.update((password + salt).encode("utf-8"))
-    return hasher.hexdigest()
+    return hashlib.new(HASH_ALGORITHM, (password + salt).encode()).hexdigest()
 
 
 def create_user(username: str, password: str) -> tuple[str, str]:
-    """Створює запис користувача з хешем пароля."""
-    return username, generate_hash(password, PERSONAL_SALT)
+    return username, generate_hash(password, SALT)
 
 
-def create_users(users_list: tuple[tuple[str, str], ...]) -> int:
-    """Записує користувачів у CSV-файл і повертає їхню кількість."""
-    saved = 0
-    try:
-        DATA_DIR.mkdir(parents=True, exist_ok=True)
-        with USERS_FILE.open("w", newline="", encoding="utf-8") as file:
-            writer = csv.writer(file)
-            writer.writerow(CSV_FIELDS)
-            for username, password in users_list:
-                try:
-                    writer.writerow(create_user(username, password))
-                    saved += 1
-                except (ValueError, ValidationError) as error:
-                    print(f"Пропущено {username}: {error}")
-    except FileNotFoundError:
-        print(f"Помилка: шлях {USERS_FILE} не знайдено")
-    except PermissionError:
-        print(f"Помилка: немає прав на запис у {USERS_FILE}")
-    except IOError as error:
-        print(f"Помилка вводу-виводу: {error}")
-    return saved
-
-
-def read_users() -> list[dict[str, str]]:
-    """Зчитує базу користувачів з CSV-файлу."""
-    try:
-        with USERS_FILE.open(newline="", encoding="utf-8") as file:
-            return list(csv.DictReader(file))
-    except FileNotFoundError:
-        print(f"Помилка: файл {USERS_FILE} не знайдено")
-    except PermissionError:
-        print(f"Помилка: немає прав на читання {USERS_FILE}")
-    except IOError as error:
-        print(f"Помилка вводу-виводу: {error}")
-    return []
-
-
-def load_users_db() -> None:
-    """Оновлює users_db даними з CSV-файлу."""
-    users_db.clear()
-    users_db.extend(read_users())
-
-
-def print_users_db() -> None:
-    """Виводить базу користувачів у вигляді таблиці."""
+def create_users(
+    users_list: Iterable[tuple[str, str]], path: Path = USERS_CSV
+) -> int:
     rows = [
-        (number, user["username"], user["password_hash"])
-        for number, user in enumerate(users_db, start=1)
+        create_user(username, password) for username, password in users_list
     ]
-    print_table(("№", "Логін", f"Хеш пароля ({HASH_ALGORITHM})"), rows)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.writer(file)
+        writer.writerow(CSV_FIELDS)
+        writer.writerows(rows)
+    return len(rows)
 
 
-def read_log() -> list[dict]:
-    """Зчитує журнал подій, якщо він уже існує."""
+def read_users(path: Path = USERS_CSV) -> list[dict[str, str]]:
+    with path.open(newline="", encoding="utf-8") as file:
+        return list(csv.DictReader(file))
+
+
+def append_log(entry: dict, path: Path = LOG_JSON) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        with LOG_FILE.open(encoding="utf-8") as file:
-            data = json.load(file)
+        events = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        return []
-    except json.JSONDecodeError:
-        print("Журнал пошкоджено, буде створено новий")
-        return []
-    return data if isinstance(data, list) else []
+        events = []
+    events.append(entry)
+    path.write_text(
+        json.dumps(events, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
 
 
-def write_log_entry(entry: dict) -> None:
-    """Додає подію в JSON-журнал."""
-    try:
-        DATA_DIR.mkdir(parents=True, exist_ok=True)
-        entries = read_log()
-        entries.append(entry)
-        with LOG_FILE.open("w", encoding="utf-8") as file:
-            json.dump(entries, file, ensure_ascii=False, indent=4)
-    except FileNotFoundError:
-        print(f"Помилка: шлях {LOG_FILE} не знайдено")
-    except PermissionError:
-        print(f"Помилка: немає прав на запис у {LOG_FILE}")
-    except IOError as error:
-        print(f"Помилка вводу-виводу: {error}")
+def log_event(func: Callable[..., bool]) -> Callable[..., bool]:
+    names = list(inspect.signature(func).parameters)
 
-
-def mask_arguments(args: tuple, kwargs: dict) -> tuple[list, dict]:
-    """Приховує пароль, щоб він не потрапив у журнал."""
-    safe_args = [args[0], *[MASK] * (len(args) - 1)] if args else []
-    safe_kwargs = {
-        key: MASK if key == "password" else value
-        for key, value in kwargs.items()
-    }
-    return safe_args, safe_kwargs
-
-
-def log_event(func):
-    """Декоратор, що записує кожну спробу входу в log.json."""
-
-    @wraps(func)
-    def wrapper(*args, **kwargs):
-        username = args[0] if args else kwargs.get("username", "")
-        success = False
+    @functools.wraps(func)
+    def wrapper(*args: object, **kwargs: object) -> bool:
+        succeeded = False
         try:
-            success = func(*args, **kwargs)
-            return success
+            succeeded = bool(func(*args, **kwargs))
+            return succeeded
         finally:
-            safe_args, safe_kwargs = mask_arguments(args, kwargs)
-            write_log_entry(
+            call = dict(zip(names, args, strict=False)) | kwargs
+            append_log(
                 {
                     "event": func.__name__,
-                    "user": username,
-                    "result": "success" if success else "failure",
+                    "user": call.get("username", ""),
+                    "result": "success" if succeeded else "failure",
                     "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                    "args": safe_args,
-                    "kwargs": safe_kwargs,
+                    "args": [
+                        MASK if name in SENSITIVE_ARGS else value
+                        for name, value in zip(names, args, strict=False)
+                    ],
+                    "kwargs": {
+                        key: MASK if key in SENSITIVE_ARGS else value
+                        for key, value in kwargs.items()
+                    },
                 }
             )
 
     return wrapper
 
 
-def find_hash(username: str) -> str | None:
-    """Шукає збережений хеш пароля користувача в users_db."""
-    for user in users_db:
-        if user["username"] == username:
-            return user["password_hash"]
-    return None
-
-
 @log_event
 def login(username: str, password: str) -> bool:
-    """Перевіряє логін і пароль користувача."""
     if not username or not password:
-        raise ValueError("Логін і пароль не можуть бути порожніми")
+        raise ValueError("логін і пароль не можуть бути порожніми")
+    password_hash = generate_hash(password, SALT)
+    stored = next(
+        (row["password_hash"] for row in users_db if row["login"] == username),
+        None,
+    )
+    return stored is not None and hmac.compare_digest(stored, password_hash)
 
-    stored_hash = find_hash(username)
-    if stored_hash is None:
-        return False
+
+def try_login(username: str, password: str) -> None:
+    label = f"login(user={username!r})"
     try:
-        entered_hash = generate_hash(password, PERSONAL_SALT)
-    except ValidationError:
-        return False
-    # Порівняння за сталий час захищає від атак за часом відповіді
-    return hmac.compare_digest(entered_hash, stored_hash)
-
-
-def demo_errors() -> None:
-    """Показує обробку ValueError та ValidationError."""
-    cases = (
-        ("порожній пароль", "", PERSONAL_SALT),
-        ("порожня сіль", "LongEnough@Pass1", ""),
-        ("короткий пароль", "Short@Pass1", PERSONAL_SALT),
-    )
-    for title, password, salt in cases:
-        try:
-            generate_hash(password, salt)
-        except ValidationError as error:
-            print(f"  {title}: ValidationError - {error}")
-        except ValueError as error:
-            print(f"  {title}: ValueError - {error}")
-
-
-def demo_salt() -> None:
-    """Показує, як сіль змінює хеш того самого пароля."""
-    password = "Cl0ud@Architect26"
-    for salt in ("00000", PERSONAL_SALT):
-        print(f"  сіль {salt}: {generate_hash(password, salt)}")
-
-
-def demo_logins() -> None:
-    """Виконує кілька спроб входу і виводить результат."""
-    attempts = (
-        ("cloud_architect", "Cl0ud@Architect26"),
-        ("devops_engineer", "Wrong@Password123"),
-        ("unknown_user", "Some@Password2026"),
-        ("qa_tester", "short"),
-        ("", "Empty@Username2026"),
-        ("pentester", "P3nT3st@Red_Team"),
-    )
-    for username, password in attempts:
-        try:
-            result = login(username, password)
-            status = "успішний вхід" if result else "відмова"
-        except ValueError as error:
-            status = f"ValueError - {error}"
-        print(f"  login({username!r}) -> {status}")
-
-
-def print_last_log_entries(count: int) -> None:
-    """Виводить останні записи журналу."""
-    entries = read_log()[-count:]
-    print(json.dumps(entries, ensure_ascii=False, indent=4))
+        result = "success" if login(username, password) else "failure"
+    except ValidationError as error:
+        result = f"ValidationError: {error}"
+    except ValueError as error:
+        result = f"ValueError: {error}"
+    print(f"{label:<32} -> {result}")
 
 
 def main() -> None:
-    """Запускає реєстрацію, читання бази та автентифікацію."""
-    print_section("Завдання 3. Хешування, CSV-база та JSON-логування")
+    print_section("Завдання 3. Хешування, CSV-база та JSON-журнал")
+    print_student()
     print(
-        f"Алгоритм: {HASH_ALGORITHM}, мінімальна довжина пароля: "
-        f"{MIN_PASSWORD_LENGTH}, персональна сіль: '{PERSONAL_SALT}'"
+        f"Алгоритм: {HASH_ALGORITHM}, сіль: {SALT}, "
+        f"мін. довжина пароля: {MIN_PASSWORD_LENGTH}"
     )
-    print()
 
-    print("Перевірка обробки помилок generate_hash:")
-    demo_errors()
-    print()
+    try:
+        count = create_users(users_to_register)
+        print(f"\nЗареєстровано користувачів: {count} -> {USERS_CSV.name}")
+        users_db[:] = read_users()
 
-    print("Вплив солі на хеш одного пароля:")
-    demo_salt()
-    print()
+        print_table(
+            ("Логін", f"Хеш пароля ({HASH_ALGORITHM})"),
+            [(row["login"], row["password_hash"]) for row in users_db],
+        )
 
-    saved = create_users(users_to_register)
-    print(f"Зареєстровано користувачів: {saved}, файл: {USERS_FILE.name}")
-    print()
+        print("\nСпроби входу:")
+        try_login("analyst_oleh", "Siem@Monitor2026")
+        try_login("analyst_oleh", "Siem@Monitor2025")
+        try_login("ghost_user", "Ghost@Password99")
+        try_login("", "Siem@Monitor2026")
+        try_login("devops_iryna", "short")
 
-    load_users_db()
-    print("Вміст users.csv (users_db):")
-    print_users_db()
-    print()
-
-    print("Спроби входу:")
-    demo_logins()
-    print()
-
-    print(f"Останні записи {LOG_FILE.name}:")
-    print_last_log_entries(3)
+        print(f"\nОстанні записи {LOG_JSON.name}:")
+        events = json.loads(LOG_JSON.read_text(encoding="utf-8"))
+        print(json.dumps(events[-1], ensure_ascii=False, indent=2))
+        print_table(
+            ("Час", "Користувач", "Результат", "args"),
+            [
+                (
+                    event["timestamp"],
+                    event["user"] or "''",
+                    event["result"],
+                    event["args"],
+                )
+                for event in events[-5:]
+            ],
+        )
+    except ValidationError as error:
+        print(f"Помилка валідації: {error}")
+    except FileNotFoundError as error:
+        print(f"Файл не знайдено: {error.filename}")
+    except PermissionError as error:
+        print(f"Немає доступу до файлу: {error.filename}")
+    except OSError as error:
+        print(f"Помилка введення-виведення: {error}")
+    except ValueError as error:
+        print(f"Некоректні дані: {error}")
 
 
 if __name__ == "__main__":

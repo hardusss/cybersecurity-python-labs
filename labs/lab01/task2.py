@@ -1,10 +1,7 @@
-"""Завдання 2: багаторівнева система контролю доступу (варіант 9)."""
-
 from collections import Counter
 
-from shared.console import print_section, print_table
+from shared.console import print_section, print_student, print_table
 
-# Вхідні дані для варіанту 9
 users = {
     "cloud_architect": {
         "role": "cloud_security",
@@ -57,89 +54,61 @@ security_levels = (
 )
 blocked_users = {"migrated_user", "container_breach", "pipeline_compromise"}
 
-ALLOW = "ALLOW"
-DENY = "DENY"
-
 
 def level_name(level: int) -> str:
-    """Повертає текстову назву числового рівня безпеки (1-4)."""
     return security_levels[level - 1]
 
 
-def check_access(username: str, resource_level: int) -> tuple[bool, str]:
-    """Перевіряє доступ користувача до ресурсу заданого рівня.
-
-    Повертає пару (чи дозволено доступ, причина відмови).
-    """
+def deny_reason(username: str, level: int) -> str | None:
     user = users.get(username)
     if user is None:
-        return False, "User not found"
+        return "User not found"
     if username in blocked_users:
-        return False, "User is blocked"
+        return "User is blocked"
     if not user["active"]:
-        return False, "Account inactive"
-    if user["clearance"] >= resource_level:
-        return True, ""
-    return False, "Insufficient clearance"
+        return "Account inactive"
+    if user["clearance"] >= level:
+        return None
+    return "Insufficient clearance"
 
 
-def print_resources() -> None:
-    """Виводить список ресурсів з текстовими рівнями безпеки."""
-    rows = [(name, level, level_name(level)) for name, level in resources]
-    print_table(("Ресурс", "Рівень", "Назва рівня"), rows)
-
-
-def print_users() -> None:
-    """Виводить користувачів системи та їхній рівень допуску."""
-    rows = []
-    for username, info in users.items():
-        status = "active" if info["active"] else "inactive"
-        if username in blocked_users:
-            status += ", blocked"
-        rows.append(
-            (
-                username,
-                info["role"],
-                info["department"],
-                f"{info['clearance']} ({level_name(info['clearance'])})",
-                status,
-            )
-        )
-    headers = ("Користувач", "Роль", "Відділ", "Допуск", "Статус")
-    print_table(headers, rows)
-
-
-def run_access_checks(usernames: list[str]) -> Counter:
-    """Перевіряє доступ кожного користувача до кожного ресурсу."""
-    stats = Counter()
-    for username in usernames:
-        for resource_name, resource_level in resources:
-            allowed, reason = check_access(username, resource_level)
-            result = ALLOW if allowed else f"{DENY} ({reason})"
-            print(f"user={username} resource={resource_name} -> {result}")
-            stats[ALLOW if allowed else DENY] += 1
-        print()
-    return stats
+def format_decision(username: str, resource: str, reason: str | None) -> str:
+    verdict = "ALLOW" if reason is None else f"DENY ({reason})"
+    return f"user={username} resource={resource} -> {verdict}"
 
 
 def main() -> None:
-    """Запускає перевірку доступу для свого варіанту."""
     print_section("Завдання 2. Багаторівнева система контролю доступу")
+    print_student()
 
-    print("Ресурси системи:")
-    print_resources()
-    print()
-    print("Користувачі системи:")
-    print_users()
-    print(f"Заблоковані: {', '.join(sorted(blocked_users))}")
-    print()
+    print("\nРесурси системи:")
+    print_table(
+        ("Ресурс", "Рівень", "Назва рівня"),
+        [(name, level, level_name(level)) for name, level in resources],
+    )
 
-    # Заблоковані логіни, яких немає в users, теж перевіряємо,
-    # щоб показати відмову "User not found"
-    unknown = sorted(blocked_users - users.keys())
-    stats = run_access_checks(list(users) + unknown)
-    print(f"Усього перевірок: {sum(stats.values())}")
-    print(f"ALLOW: {stats[ALLOW]}, DENY: {stats[DENY]}")
+    candidates = [*users, *sorted(blocked_users - users.keys())]
+    allowed = Counter()
+    print("\nПеревірка доступу:")
+    for username in candidates:
+        for resource, level in resources:
+            reason = deny_reason(username, level)
+            allowed[username] += reason is None
+            print(format_decision(username, resource, reason))
+        print()
+
+    print("Підсумок:")
+    print_table(
+        ("Користувач", "Допуск", "Дозволено"),
+        [
+            (
+                username,
+                users.get(username, {}).get("clearance", "-"),
+                f"{allowed[username]}/{len(resources)}",
+            )
+            for username in candidates
+        ],
+    )
 
 
 if __name__ == "__main__":
