@@ -57,11 +57,13 @@ TABLE_HEADERS = (
 def add_duplicates(
     items: list[str], count: int = DUPLICATES_COUNT
 ) -> tuple[list[str], list[int]]:
+    """Додати в кінець списку копії випадкових паролів."""
     indexes = random.sample(range(len(items)), count)
     return items + [items[index] for index in indexes], indexes
 
 
 def char_groups(password: str) -> dict[str, bool]:
+    """Визначити, які групи символів є в паролі."""
     return {
         "digit": any(char.isdigit() for char in password),
         "upper": any(char.isupper() for char in password),
@@ -73,6 +75,7 @@ def char_groups(password: str) -> dict[str, bool]:
 def meets_all_criteria(
     password: str, groups: dict[str, bool], rules: dict
 ) -> bool:
+    """Перевірити довжину і всі ввімкнені вимоги до символів."""
     return (
         len(password) >= rules["min_length"]
         and (groups["digit"] or not rules["require_digits"])
@@ -88,6 +91,7 @@ def rate_password(
     rules: dict,
     forbidden: set[str],
 ) -> str:
+    """Повернути оцінку пароля за правилами завдання."""
     min_length = rules["min_length"]
     if password.lower() in forbidden or len(password) < min_length:
         return FORBIDDEN
@@ -102,6 +106,7 @@ def rate_password(
 def analyze(
     items: list[str], rules: dict, forbidden: set[str]
 ) -> list[tuple[str, dict[str, bool], int, str]]:
+    """Оцінити кожен пароль списку з урахуванням повторів."""
     occurrences = Counter(items)
     report = []
     for password in items:
@@ -113,6 +118,7 @@ def analyze(
 
 
 def main() -> None:
+    """Вивести таблицю оцінок і підсумок."""
     print_section("Завдання 1. Аналізатор надійності паролів")
     print_student()
 

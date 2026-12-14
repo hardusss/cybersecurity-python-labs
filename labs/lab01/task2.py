@@ -56,10 +56,12 @@ blocked_users = {"migrated_user", "container_breach", "pipeline_compromise"}
 
 
 def level_name(level: int) -> str:
+    """Повернути назву рівня безпеки за його номером."""
     return security_levels[level - 1]
 
 
 def deny_reason(username: str, level: int) -> str | None:
+    """Повернути причину відмови або None, якщо доступ дозволено."""
     user = users.get(username)
     if user is None:
         return "User not found"
@@ -73,11 +75,13 @@ def deny_reason(username: str, level: int) -> str | None:
 
 
 def format_decision(username: str, resource: str, reason: str | None) -> str:
+    """Сформувати рядок з рішенням про доступ."""
     verdict = "ALLOW" if reason is None else f"DENY ({reason})"
     return f"user={username} resource={resource} -> {verdict}"
 
 
 def main() -> None:
+    """Перевірити доступ усіх користувачів до всіх ресурсів."""
     print_section("Завдання 2. Багаторівнева система контролю доступу")
     print_student()
 

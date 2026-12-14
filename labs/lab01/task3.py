@@ -39,10 +39,11 @@ users_db: list[dict[str, str]] = []
 
 
 class ValidationError(Exception):
-    pass
+    """Пароль не відповідає вимогам варіанта."""
 
 
 def generate_hash(password: str, salt: str = "00000") -> str:
+    """Повернути хеш пароля з сіллю за алгоритмом варіанта."""
     if not password or not salt:
         raise ValueError("пароль і сіль не можуть бути порожніми")
     if len(password) < MIN_PASSWORD_LENGTH:
@@ -53,12 +54,14 @@ def generate_hash(password: str, salt: str = "00000") -> str:
 
 
 def create_user(username: str, password: str) -> tuple[str, str]:
+    """Повернути пару логін і хеш пароля."""
     return username, generate_hash(password, SALT)
 
 
 def create_users(
     users_list: Iterable[tuple[str, str]], path: Path = USERS_CSV
 ) -> int:
+    """Записати користувачів у CSV і повернути їх кількість."""
     rows = [
         create_user(username, password) for username, password in users_list
     ]
@@ -71,11 +74,13 @@ def create_users(
 
 
 def read_users(path: Path = USERS_CSV) -> list[dict[str, str]]:
+    """Прочитати користувачів із CSV-файлу."""
     with path.open(newline="", encoding="utf-8") as file:
         return list(csv.DictReader(file))
 
 
 def append_log(entry: dict, path: Path = LOG_JSON) -> None:
+    """Додати подію в JSON-журнал."""
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
         events = json.loads(path.read_text(encoding="utf-8"))
@@ -88,6 +93,7 @@ def append_log(entry: dict, path: Path = LOG_JSON) -> None:
 
 
 def log_event(func: Callable[..., bool]) -> Callable[..., bool]:
+    """Записувати кожен виклик функції в журнал без пароля."""
     names = list(inspect.signature(func).parameters)
 
     @functools.wraps(func)
@@ -120,6 +126,7 @@ def log_event(func: Callable[..., bool]) -> Callable[..., bool]:
 
 @log_event
 def login(username: str, password: str) -> bool:
+    """Перевірити логін і пароль за базою users_db."""
     if not username or not password:
         raise ValueError("логін і пароль не можуть бути порожніми")
     password_hash = generate_hash(password, SALT)
@@ -131,6 +138,7 @@ def login(username: str, password: str) -> bool:
 
 
 def try_login(username: str, password: str) -> None:
+    """Спробувати увійти і вивести результат або помилку."""
     label = f"login(user={username!r})"
     try:
         result = "success" if login(username, password) else "failure"
@@ -142,6 +150,7 @@ def try_login(username: str, password: str) -> None:
 
 
 def main() -> None:
+    """Зареєструвати користувачів, перевірити вхід і показати журнал."""
     print_section("Завдання 3. Хешування, CSV-база та JSON-журнал")
     print_student()
     print(
