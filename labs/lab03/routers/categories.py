@@ -19,6 +19,7 @@ CategoryId = Annotated[
     summary="Список категорій за зростанням id",
 )
 def list_categories() -> list[dict[str, Any]]:
+    """Повернути всі категорії."""
     return repository.list_categories()
 
 
@@ -32,6 +33,7 @@ def list_categories() -> list[dict[str, Any]]:
     },
 )
 def create_category(payload: CategoryCreate) -> dict[str, Any]:
+    """Створити нову категорію."""
     return repository.create_category(payload.name)
 
 
@@ -45,5 +47,6 @@ def create_category(payload: CategoryCreate) -> dict[str, Any]:
     },
 )
 def delete_category(category_id: CategoryId) -> Response:
+    """Видалити категорію, якщо в ній немає записів."""
     repository.delete_category(category_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

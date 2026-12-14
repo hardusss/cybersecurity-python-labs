@@ -19,10 +19,14 @@ SEED_PATH = Path(__file__).resolve().parent / "data" / "seed.json"
 
 
 class CategorySeed(CategoryCreate):
+    """Категорія з seed.json разом з id."""
+
     id: int = Field(gt=0, le=MAX_ID, strict=True)
 
 
 class SeedData(BaseModel):
+    """Вміст файлу seed.json."""
+
     model_config = ConfigDict(extra="forbid")
 
     categories: list[CategorySeed] = Field(min_length=1)
@@ -30,10 +34,12 @@ class SeedData(BaseModel):
 
 
 def load_seed(path: Path = SEED_PATH) -> SeedData:
+    """Прочитати і перевірити seed.json."""
     return SeedData.model_validate_json(path.read_text(encoding="utf-8"))
 
 
 def seed_database(data: SeedData) -> bool:
+    """Заповнити порожню базу або повернути False, якщо дані є."""
     initialize_database()
     with closing(get_connection()) as connection, connection:
         has_data = connection.execute(
@@ -54,6 +60,7 @@ def seed_database(data: SeedData) -> bool:
 
 
 def main() -> int:
+    """Заповнити базу і вивести її вміст."""
     try:
         data = load_seed()
     except FileNotFoundError:

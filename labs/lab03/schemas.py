@@ -8,19 +8,27 @@ Status = Literal["new", "in_progress", "done"]
 
 
 class InputModel(BaseModel):
+    """Базова модель вхідних даних без зайвих полів."""
+
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
 
 class CategoryCreate(InputModel):
+    """Дані для створення категорії."""
+
     name: str = Field(min_length=2, max_length=40, examples=["siem"])
 
 
 class CategoryRead(BaseModel):
+    """Категорія у відповіді API."""
+
     id: int
     name: str
 
 
 class RecordCreate(InputModel):
+    """Дані для створення запису."""
+
     code: str = Field(min_length=3, max_length=40, examples=["V09-09"])
     title: str = Field(
         min_length=3,
@@ -40,19 +48,25 @@ class RecordCreate(InputModel):
 
 
 class RecordReplace(RecordCreate):
-    pass
+    """Дані для повної заміни запису."""
 
 
 class RecordRead(RecordCreate):
+    """Запис у відповіді API."""
+
     id: int
     category_name: str
 
 
 class StudentRead(BaseModel):
+    """Дані студента для /student."""
+
     student_name: str
     group_name: str
     variant_number: int
 
 
 class ErrorMessage(BaseModel):
+    """Текст помилки у відповіді API."""
+
     detail: str

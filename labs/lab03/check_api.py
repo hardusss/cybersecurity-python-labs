@@ -11,6 +11,7 @@ results: list[tuple[str, str, int, int]] = []
 
 
 def record(code: str, category_id: int = 1, **changes: object) -> dict:
+    """Сформувати тіло запиту для створення запису."""
     return {
         "code": code,
         "title": f"Перевірка API {code}",
@@ -21,6 +22,8 @@ def record(code: str, category_id: int = 1, **changes: object) -> dict:
 
 
 class Client:
+    """Простий HTTP-клієнт до API на urllib."""
+
     def __init__(self, base_url: str) -> None:
         self.base_url = base_url.rstrip("/")
 
@@ -31,6 +34,7 @@ class Client:
         body: object = None,
         raw: str | None = None,
     ) -> tuple[int, object]:
+        """Надіслати запит і повернути код і тіло відповіді."""
         data = raw if raw is not None else body
         payload = None
         if data is not None:
@@ -53,6 +57,7 @@ class Client:
             return status, content.decode(errors="replace")
 
     def all_codes(self) -> list[str]:
+        """Зібрати code усіх записів, проходячи сторінки."""
         codes, offset = [], 0
         while True:
             _, page = self.send("GET", f"/records?limit=100&offset={offset}")
@@ -63,6 +68,7 @@ class Client:
 
 
 def preview(payload: object) -> str:
+    """Скоротити відповідь для виводу в консоль."""
     if isinstance(payload, dict) and isinstance(payload.get("detail"), list):
         payload = [
             {"loc": item["loc"], "msg": item["msg"]}
@@ -83,6 +89,7 @@ def check(
     body: object = None,
     raw: str | None = None,
 ) -> object:
+    """Виконати запит і порівняти код відповіді з очікуваним."""
     status, payload = client.send(method, path, body, raw)
     results.append((scenario, f"{method} {path}", expected, status))
     verdict = "OK" if status == expected else f"FAIL, очікувалось {expected}"
@@ -100,14 +107,17 @@ def check(
 
 
 def skipped(reason: str) -> None:
+    """Повідомити, що залежні кроки пропущено."""
     print(f"  наступні кроки пропущено: {reason}")
 
 
 def title(number: int, text: str) -> None:
+    """Вивести заголовок сценарію."""
     print(f"\n=== {number}. {text} ===")
 
 
 def run(client: Client) -> None:
+    """Пройти сценарії 2-13 із завдання 3."""
     title(2, "Сервісні маршрути")
     check(client, "2", "GET", "/ping", 200)
     check(client, "2", "GET", "/student", 200)
@@ -236,6 +246,7 @@ def run(client: Client) -> None:
 
 
 def main() -> int:
+    """Перевірити доступність API і запустити сценарії."""
     parser = argparse.ArgumentParser(
         description="Сценарії перевірки API з завдання 3 (ЛР №3)"
     )

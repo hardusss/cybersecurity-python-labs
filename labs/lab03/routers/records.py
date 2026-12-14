@@ -65,6 +65,7 @@ def list_records(
         int, Query(ge=0, le=MAX_ID, description="Скільки записів пропустити")
     ] = 0,
 ) -> list[dict[str, Any]]:
+    """Повернути записи з фільтрами і поділом на сторінки."""
     return repository.list_records(
         category_id, record_status, min_value, q, limit, offset
     )
@@ -77,6 +78,7 @@ def list_records(
     responses=NOT_FOUND,
 )
 def get_record(record_id: RecordId) -> dict[str, Any]:
+    """Повернути один запис за id."""
     return repository.get_record(record_id)
 
 
@@ -88,6 +90,7 @@ def get_record(record_id: RecordId) -> dict[str, Any]:
     responses=NOT_FOUND | CONFLICT,
 )
 def create_record(payload: RecordCreate) -> dict[str, Any]:
+    """Створити один запис."""
     return repository.create_record(payload.model_dump())
 
 
@@ -99,6 +102,7 @@ def create_record(payload: RecordCreate) -> dict[str, Any]:
     responses=NOT_FOUND | CONFLICT,
 )
 def create_records(payload: RecordBatch) -> list[dict[str, Any]]:
+    """Створити пакет записів: усі або жодного."""
     return repository.create_records([item.model_dump() for item in payload])
 
 
@@ -111,6 +115,7 @@ def create_records(payload: RecordBatch) -> list[dict[str, Any]]:
 def replace_record(
     record_id: RecordId, payload: RecordReplace
 ) -> dict[str, Any]:
+    """Замінити всі змінювані поля запису."""
     return repository.replace_record(record_id, payload.model_dump())
 
 
@@ -121,5 +126,6 @@ def replace_record(
     responses=NOT_FOUND,
 )
 def delete_record(record_id: RecordId) -> Response:
+    """Видалити запис за id."""
     repository.delete_record(record_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

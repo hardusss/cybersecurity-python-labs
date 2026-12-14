@@ -19,6 +19,7 @@ logger = logging.getLogger("lab03")
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """Створити таблиці під час запуску застосунку."""
     initialize_database()
     yield
 
@@ -37,6 +38,7 @@ app.include_router(records.router)
 async def handle_validation_error(
     _: Request, error: RequestValidationError
 ) -> JSONResponse:
+    """Повернути 422 без вхідних значень клієнта."""
     details = [
         {"type": item["type"], "loc": list(item["loc"]), "msg": item["msg"]}
         for item in error.errors()
@@ -49,6 +51,7 @@ async def handle_validation_error(
 
 @app.exception_handler(NotFoundError)
 async def handle_not_found(_: Request, error: NotFoundError) -> JSONResponse:
+    """Перетворити NotFoundError на відповідь 404."""
     return JSONResponse(
         status_code=status.HTTP_404_NOT_FOUND, content={"detail": str(error)}
     )
@@ -56,6 +59,7 @@ async def handle_not_found(_: Request, error: NotFoundError) -> JSONResponse:
 
 @app.exception_handler(ConflictError)
 async def handle_conflict(_: Request, error: ConflictError) -> JSONResponse:
+    """Перетворити ConflictError на відповідь 409."""
     return JSONResponse(
         status_code=status.HTTP_409_CONFLICT, content={"detail": str(error)}
     )
@@ -65,6 +69,7 @@ async def handle_conflict(_: Request, error: ConflictError) -> JSONResponse:
 async def handle_database_error(
     request: Request, error: sqlite3.Error
 ) -> JSONResponse:
+    """Записати помилку бази в лог і повернути 500."""
     logger.error(
         "Database error on %s %s: %r", request.method, request.url.path, error
     )
@@ -76,11 +81,13 @@ async def handle_database_error(
 
 @app.get("/ping", tags=["service"], summary="Перевірка доступності API")
 def ping() -> dict[str, str]:
+    """Перевірити доступність API."""
     return {"status": "ok"}
 
 
 @app.get("/student", tags=["service"], summary="Дані студента")
 def student() -> StudentRead:
+    """Повернути ПІБ, групу і варіант студента."""
     return StudentRead(
         student_name=STUDENT_NAME,
         group_name=GROUP_NAME,
