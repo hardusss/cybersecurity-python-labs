@@ -40,11 +40,13 @@ logger = logging.getLogger("headers_audit")
 
 
 def hsts_is_strong(value: str) -> bool:
+    """Перевірити, що HSTS діє щонайменше рік."""
     match = HSTS_PATTERN.search(value)
     return match is not None and int(match[1]) >= HSTS_MIN_AGE
 
 
 def csp_is_strong(value: str) -> bool:
+    """Перевірити, що CSP має default-src і без unsafe."""
     return bool(CSP_PATTERN.search(value)) and not CSP_UNSAFE_PATTERN.search(
         value
     )
@@ -52,6 +54,8 @@ def csp_is_strong(value: str) -> bool:
 
 @dataclass(frozen=True)
 class HeaderRule:
+    """Правило перевірки одного заголовка безпеки."""
+
     name: str
     short: str
     weight: int
@@ -79,6 +83,8 @@ SHORT_NAMES = {rule.name: rule.short for rule in RULES}
 
 @dataclass
 class HeaderAudit:
+    """Результат аудиту одного ресурсу."""
+
     url: str
     score: int = 100
     missing: list[str] = field(default_factory=list)
@@ -88,9 +94,11 @@ class HeaderAudit:
 
     @property
     def grade(self) -> str:
+        """Літерна оцінка за кількістю балів."""
         return next((g for limit, g in GRADES if self.score >= limit), "F")
 
     def as_row(self) -> dict[str, object]:
+        """Повернути рядок для CSV-звіту."""
         return {
             "url": self.url,
             "score": self.score,
@@ -103,6 +111,7 @@ class HeaderAudit:
 
 
 def find_leaks(headers: dict[str, str]) -> list[str]:
+    """Знайти витоки версій і технологій у Server і X-Powered-By."""
     leaks = []
     for name in LEAK_HEADERS:
         value = headers.get(name.lower())
@@ -116,6 +125,7 @@ def find_leaks(headers: dict[str, str]) -> list[str]:
 
 
 def resolve_status(audit: HeaderAudit, strict: bool) -> str:
+    """Визначити статус PASS, WARN або FAIL."""
     has_findings = bool(audit.missing or audit.weak or audit.leaks)
     if strict:
         return "FAIL" if has_findings else "PASS"
@@ -129,6 +139,7 @@ def resolve_status(audit: HeaderAudit, strict: bool) -> str:
 def audit_resource(
     url: str, raw_headers: dict[str, str], strict: bool = False
 ) -> HeaderAudit:
+    """Перевірити заголовки одного ресурсу і порахувати бали."""
     headers = {
         name.lower(): str(value).strip() for name, value in raw_headers.items()
     }
@@ -150,6 +161,7 @@ def audit_resource(
 
 
 def load_headers(path: Path) -> list[tuple[str, dict[str, str]]]:
+    """Прочитати JSON і перевірити його структуру."""
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, list):
         raise ValueError("очікується JSON-масив ресурсів")
@@ -166,6 +178,7 @@ def load_headers(path: Path) -> list[tuple[str, dict[str, str]]]:
 
 
 def save_csv(audits: list[HeaderAudit], path: Path) -> None:
+    """Зберегти результати аудиту в CSV."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as file:
         writer = csv.DictWriter(file, fieldnames=CSV_FIELDS)
@@ -174,6 +187,7 @@ def save_csv(audits: list[HeaderAudit], path: Path) -> None:
 
 
 def print_report(audits: list[HeaderAudit]) -> None:
+    """Вивести таблицю результатів і знайдені проблеми."""
     print()
     print_table(
         ("Target Resource", "Score", "Status", "Missing Security Headers"),
@@ -201,11 +215,13 @@ def print_report(audits: list[HeaderAudit]) -> None:
 
 
 def print_findings(title: str, lines: list[str]) -> None:
+    """Вивести розділ зі списком зауважень."""
     print_section(title)
     print("\n".join(lines) or "None")
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
+    """Додати аргументи командного рядка аудитора."""
     parser.add_argument(
         "--headers-file",
         type=Path,
@@ -233,6 +249,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
 
 
 def run(args: argparse.Namespace) -> int:
+    """Виконати аудит і повернути код виходу."""
     logging.basicConfig(
         level=args.log_level, format="[%(levelname)s] %(message)s"
     )
@@ -276,6 +293,7 @@ def run(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Розібрати аргументи і запустити аудит."""
     parser = argparse.ArgumentParser(
         prog="python -m labs.lab02.task2",
         description="Аудитор безпеки HTTP-заголовків відповідей",

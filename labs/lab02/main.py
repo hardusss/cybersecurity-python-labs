@@ -14,10 +14,12 @@ from shared.console import print_section, print_student
 
 
 def show(label: str, value: object) -> None:
+    """Вивести підпис і значення одним рядком."""
     print(f"  {label:<38} -> {value}")
 
 
 def try_set(account: UserAccount, key: str, value: object) -> None:
+    """Записати поле через ключ і показати результат або помилку."""
     try:
         account[key] = value
         show(f"account[{key!r}] = {value!r}", "OK")
@@ -27,6 +29,7 @@ def try_set(account: UserAccount, key: str, value: object) -> None:
 
 
 def demo() -> None:
+    """Показати роботу класів завдання 1."""
     print_section("Завдання 1. Модель користувача й облікового запису")
     print_student()
 
@@ -116,6 +119,7 @@ def demo() -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Створити розбір аргументів з командами demo і analyze."""
     parser = argparse.ArgumentParser(
         prog="python -m labs.lab02.main",
         description="ЛР №2, варіант 9: демонстрація ООП і аудитор "
@@ -131,6 +135,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Запустити вибрану команду і повернути код виходу."""
     args = build_parser().parse_args(argv)
     if args.command == "demo":
         demo()

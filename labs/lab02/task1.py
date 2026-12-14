@@ -16,10 +16,13 @@ EMAIL_PATTERN = re.compile(
 
 
 def utc_now() -> datetime:
+    """Повернути поточний час у UTC."""
     return datetime.now(timezone.utc)
 
 
 class User:
+    """Користувач з email і хешем пароля."""
+
     def __init__(
         self,
         username: str,
@@ -39,6 +42,7 @@ class User:
 
     @property
     def email(self) -> str:
+        """Email користувача з перевіркою формату."""
         return self._email
 
     @email.setter
@@ -49,23 +53,27 @@ class User:
 
     @staticmethod
     def _derive_key(password: str, salt: bytes) -> bytes:
+        """Обчислити PBKDF2-хеш пароля з сіллю."""
         return hashlib.pbkdf2_hmac(
             PBKDF2_ALGORITHM, password.encode(), salt, PBKDF2_ITERATIONS
         )
 
     def set_password(self, password: str) -> None:
+        """Згенерувати нову сіль і зберегти хеш пароля."""
         if not password:
             raise ValueError("пароль не може бути порожнім")
         self.__password_salt = os.urandom(SALT_SIZE)
         self.__password_hash = self._derive_key(password, self.__password_salt)
 
     def check_password(self, password: str) -> bool:
+        """Перевірити пароль, порівнюючи хеші за сталий час."""
         if self.__password_hash is None or self.__password_salt is None:
             return False
         candidate = self._derive_key(password, self.__password_salt)
         return hmac.compare_digest(candidate, self.__password_hash)
 
     def deactivate(self) -> None:
+        """Деактивувати обліковий запис."""
         self.active = False
 
     def __str__(self) -> str:
@@ -74,6 +82,8 @@ class User:
 
 
 class Admin(User):
+    """Адміністратор із набором дозволів."""
+
     def __init__(
         self,
         username: str,
@@ -86,12 +96,15 @@ class Admin(User):
         self.permissions: set[str] = set(permissions)
 
     def grant_permission(self, permission: str) -> None:
+        """Видати дозвіл."""
         self.permissions.add(permission)
 
     def revoke_permission(self, permission: str) -> None:
+        """Відкликати дозвіл, якщо він є."""
         self.permissions.discard(permission)
 
     def has_permission(self, permission: str) -> bool:
+        """Перевірити, чи є дозвіл."""
         return permission in self.permissions
 
     def __str__(self) -> str:
@@ -100,15 +113,19 @@ class Admin(User):
 
 
 class Session:
+    """Сеанс користувача з часом входу і останньої дії."""
+
     def __init__(self, ip: str) -> None:
         self.ip = ip
         self.login_time = utc_now()
         self.last_activity = self.login_time
 
     def touch(self) -> None:
+        """Оновити час останньої дії."""
         self.last_activity = utc_now()
 
     def is_active(self, timeout_sec: int) -> bool:
+        """Перевірити, чи не минув час бездіяльності."""
         if timeout_sec <= 0:
             raise ValueError("timeout_sec має бути додатним")
         idle = utc_now() - self.last_activity
@@ -117,6 +134,8 @@ class Session:
 
 @dataclass(frozen=True, slots=True)
 class AuditRecord:
+    """Незмінний запис журналу аудиту."""
+
     timestamp: datetime
     username: str
     action: str
@@ -129,20 +148,26 @@ class AuditRecord:
 
 
 class AuditLog:
+    """Журнал подій входу і виходу."""
+
     def __init__(self) -> None:
         self.records: list[AuditRecord] = []
 
     def add_log(self, username: str, action: str) -> AuditRecord:
+        """Додати подію в журнал."""
         record = AuditRecord(utc_now(), username, action)
         self.records.append(record)
         return record
 
     def show_all(self) -> None:
+        """Вивести всі події журналу."""
         for record in self.records:
             print(record)
 
 
 class UserAccount:
+    """Обліковий запис, що поєднує користувача, сеанс і журнал."""
+
     _FIELDS: dict[str, tuple[str, type]] = {
         "user": ("username", str),
         "email": ("email", str),
@@ -156,6 +181,7 @@ class UserAccount:
         self.session: Session | None = None
 
     def login(self, username: str, password: str, ip: str) -> bool:
+        """Перевірити дані і створити сеанс після успішного входу."""
         if (
             username != self.user.username
             or not self.user.active
@@ -169,6 +195,7 @@ class UserAccount:
         return True
 
     def is_authenticated(self) -> bool:
+        """Перевірити сеанс, не подовжуючи його."""
         if self.session is None:
             return False
         if self.session.is_active(SESSION_TIMEOUT_SEC):
@@ -178,16 +205,19 @@ class UserAccount:
         return False
 
     def logout(self) -> None:
+        """Завершити сеанс."""
         if self.session is None:
             return
         self.session = None
         self.audit.add_log(self.user.username, "logout")
 
     def __getitem__(self, key: str) -> object:
+        """Повернути значення дозволеного поля."""
         attribute, _ = self._field(key)
         return getattr(self.user, attribute)
 
     def __setitem__(self, key: str, value: object) -> None:
+        """Змінити дозволене поле з перевіркою типу."""
         attribute, expected = self._field(key)
         if not isinstance(value, expected):
             raise TypeError(
